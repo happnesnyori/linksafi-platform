@@ -4,7 +4,6 @@ import {
     Clock,
     Briefcase,
     CheckCircle2,
-    Eye,
     ArrowUpRight,
     CheckCircle,
     Circle,
@@ -73,7 +72,6 @@ export default function CompanyOverview() {
     const completedThisMonth = requests.filter(
         (r) => r.status === 'completed' && isThisMonth(r.updated_at)
     ).length;
-    const profileViews = company?.profile_views ?? 0;
 
     const recentRequests = [...requests]
         .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
@@ -141,7 +139,6 @@ export default function CompanyOverview() {
                 <StatCard icon={Clock} label="Pending Requests" value={pending} variant="amber" />
                 <StatCard icon={Briefcase} label="Active Jobs" value={active} variant="blue" />
                 <StatCard icon={CheckCircle2} label="Completed This Month" value={completedThisMonth} variant="green" />
-                <StatCard icon={Eye} label="Profile Views" value={profileViews} />
             </div>
 
             <section className="cp-section cp-card">
