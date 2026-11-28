@@ -27,20 +27,12 @@ const serviceOptions = [
     { value: 'both', label: 'Both' },
 ];
 
-const propertyOptions = [
-    { value: '', label: 'All Property Types' },
-    { value: 'university', label: 'University' },
-    { value: 'apartment', label: 'Apartment' },
-    { value: 'hostel', label: 'Hostel' },
-];
-
 export default function AdminRequests() {
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [serviceFilter, setServiceFilter] = useState('');
-    const [propertyFilter, setPropertyFilter] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalItems, setTotalItems] = useState(0);
@@ -59,7 +51,6 @@ export default function AdminRequests() {
             const filters = {};
             if (statusFilter) filters.status = statusFilter;
             if (serviceFilter) filters.service = serviceFilter;
-            if (propertyFilter) filters.property_type = propertyFilter;
             if (search) filters.search = search;
 
             const data = await adminService.getRequests(filters, currentPage, ITEMS_PER_PAGE);
@@ -79,7 +70,7 @@ export default function AdminRequests() {
             return;
         }
         loadRequests();
-    }, [statusFilter, serviceFilter, propertyFilter, search, currentPage]);
+    }, [statusFilter, serviceFilter, search, currentPage]);
 
     const handleView = async (id) => {
         try {
@@ -186,15 +177,6 @@ export default function AdminRequests() {
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                 </select>
-                <select
-                    className="admin-filter-select"
-                    value={propertyFilter}
-                    onChange={(event) => setPropertyFilter(event.target.value)}
-                >
-                    {propertyOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                </select>
 
             </div>
 
@@ -215,7 +197,6 @@ export default function AdminRequests() {
                                     <th>Customer</th>
                                     <th>Company</th>
                                     <th>Service</th>
-                                    <th>Property</th>
                                     <th>Status</th>
                                     <th>Requested</th>
                                     <th>Actions</th>
@@ -227,7 +208,6 @@ export default function AdminRequests() {
                                         <td className="admin-table-cell-primary">{getCustomerName(req)}</td>
                                         <td>{getCompanyName(req)}</td>
                                         <td>{getService(req)}</td>
-                                        <td>{req.property_type || '-'}</td>
                                         <td>
                                             <StatusBadge status={req.status} />
                                         </td>
@@ -297,7 +277,6 @@ export default function AdminRequests() {
                                     <div><span>Customer</span><strong>{getCustomerName(viewingRequest)}</strong></div>
                                     <div><span>Company</span><strong>{getCompanyName(viewingRequest)}</strong></div>
                                     <div><span>Service</span><strong>{getService(viewingRequest)}</strong></div>
-                                    <div><span>Property</span><strong>{viewingRequest.property_type || '-'}</strong></div>
                                     <div><span>Status</span><strong><StatusBadge status={viewingRequest.status} /></strong></div>
                                     <div><span>Requested Date</span><strong>{formatDate(viewingRequest.requested_date)}</strong></div>
                                     <div><span>Location</span><strong>{viewingRequest.location || '-'}</strong></div>

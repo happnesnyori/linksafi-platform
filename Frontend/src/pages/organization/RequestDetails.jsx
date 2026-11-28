@@ -13,6 +13,9 @@ export default function RequestDetails() {
     const [request, setRequest] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [editing, setEditing] = useState(false);
+    const [editForm, setEditForm] = useState({ service: '', location: '', requested_date: '', description: '', preferred_contact: 'email', guest_name: '', guest_email: '', guest_phone: '' });
+    const [deleting, setDeleting] = useState(false);
 
     useEffect(() => {
         const fetchRequest = async () => {
@@ -20,6 +23,16 @@ export default function RequestDetails() {
                 setLoading(true);
                 const data = await requestService.getRequestById(requestId);
                 setRequest(data);
+                setEditForm({
+                    service: data.service || '',
+                    location: data.location || '',
+                    requested_date: data.requested_date || '',
+                    description: data.description || '',
+                    preferred_contact: data.preferred_contact || 'email',
+                    guest_name: data.guest_name || '',
+                    guest_email: data.guest_email || '',
+                    guest_phone: data.guest_phone || '',
+                });
             } catch (err) {
                 setError('Failed to load request details');
                 console.error(err);
@@ -29,6 +42,35 @@ export default function RequestDetails() {
         };
         fetchRequest();
     }, [requestId]);
+
+    const handleEditSubmit = async (event) => {
+        event.preventDefault();
+        try {
+            const updated = await requestService.editRequest(requestId, editForm);
+            setRequest((current) => ({ ...current, ...updated }));
+            setEditing(false);
+        } catch (err) {
+            setError('Failed to edit request');
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!window.confirm('Are you sure you want to delete this request?')) return;
+        try {
+            setDeleting(true);
+            await requestService.deleteRequest(requestId);
+            navigate('/requests');
+        } catch (err) {
+            setError('Failed to delete request');
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    const handleEditChange = (event) => {
+        const { name, value } = event.target;
+        setEditForm((current) => ({ ...current, [name]: value }));
+    };
 
     if (loading) return <OrganizationLayout><Loading /></OrganizationLayout>;
 
@@ -145,7 +187,7 @@ export default function RequestDetails() {
                             </p>
 
                             {/* Company Response */}
-                            {request.companyResponse && (
+                            {request.response_note && (
                                 <>
                                     <h2 className="section-title">Company Response</h2>
                                     <div style={{
@@ -156,10 +198,10 @@ export default function RequestDetails() {
                                         marginBottom: '40px',
                                     }}>
                                         <div style={{ fontSize: '12px', color: '#166534', fontWeight: '600', marginBottom: '8px' }}>
-                                            Responded on {formatDate(request.companyResponseDate)}
+                                            Responded on {formatDate(request.updated_at)}
                                         </div>
                                         <p style={{ color: '#166534', lineHeight: '1.6' }}>
-                                            {request.companyResponse}
+                                            {request.response_note}
                                         </p>
                                     </div>
                                 </>
@@ -168,9 +210,60 @@ export default function RequestDetails() {
                             {/* Status Actions */}
                             {request.status === 'pending' && (
                                 <div style={{ display: 'grid', gap: '12px' }}>
-                                    <Button variant="secondary" fullWidth>
-                                        Cancel Request
-                                    </Button>
+                                    {!editing ? (
+                                        <>
+                                            <Button variant="secondary" fullWidth onClick={() => setEditing(true)}>
+                                                Edit Request
+                                            </Button>
+                                            <Button variant="danger" fullWidth onClick={handleDelete} disabled={deleting}>
+                                                {deleting ? 'Deleting...' : 'Delete Request'}
+                                            </Button>
+                                        </>
+                                    ) : (
+                                        <form onSubmit={handleEditSubmit} style={{ display: 'grid', gap: '12px' }}>
+                                            <div className="form-group">
+                                                <label className="form-label">Service</label>
+                                                <input className="form-input" name="service" value={editForm.service} onChange={handleEditChange} />
+                                            </div>
+                                            <div className="form-group">
+                                                <label className="form-label">Location</label>
+                                                <input className="form-input" name="location" value={editForm.location} onChange={handleEditChange} />
+                                            </div>
+                                            <div className="form-group">
+                                                <label className="form-label">Preferred Date</label>
+                                                <input className="form-input" type="date" name="requested_date" value={editForm.requested_date} onChange={handleEditChange} />
+                                            </div>
+                                            <div className="form-group">
+                                                <label className="form-label">Description</label>
+                                                <textarea className="form-textarea" name="description" value={editForm.description} onChange={handleEditChange} />
+                                            </div>
+                                            <div className="form-group">
+                                                <label className="form-label">How should the company respond?</label>
+                                                <select className="form-select" name="preferred_contact" value={editForm.preferred_contact} onChange={handleEditChange}>
+                                                    <option value="email">Email</option>
+                                                    <option value="phone">Phone</option>
+                                                </select>
+                                            </div>
+                                            <div className="form-row">
+                                                <div className="form-group">
+                                                    <label className="form-label">Name</label>
+                                                    <input className="form-input" name="guest_name" value={editForm.guest_name} onChange={handleEditChange} />
+                                                </div>
+                                                <div className="form-group">
+                                                    <label className="form-label">Email</label>
+                                                    <input className="form-input" type="email" name="guest_email" value={editForm.guest_email} onChange={handleEditChange} />
+                                                </div>
+                                            </div>
+                                            <div className="form-group">
+                                                <label className="form-label">Phone</label>
+                                                <input className="form-input" type="tel" name="guest_phone" value={editForm.guest_phone} onChange={handleEditChange} />
+                                            </div>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                                                <Button variant="secondary" type="button" onClick={() => setEditing(false)}>Cancel</Button>
+                                                <Button variant="primary" type="submit">Save Changes</Button>
+                                            </div>
+                                        </form>
+                                    )}
                                 </div>
                             )}
 

@@ -69,6 +69,24 @@ export const respondToRequest = async (id, responseData) => {
     return response;
 };
 
+export const deleteRequest = async (id) => {
+    const response = await api(`/requests/${id}/delete/`, { method: 'DELETE' });
+    return response;
+};
+
+export const editRequest = async (id, requestData) => {
+    const response = await api(`/requests/${id}/edit/`, {
+        method: 'PATCH',
+        body: requestData,
+    });
+    return response;
+};
+
+export const completeRequest = async (id) => {
+    const response = await api(`/requests/${id}/complete/`, { method: 'POST' });
+    return response;
+};
+
 export const getStats = async () => {
     const response = await api('/stats/');
     return response;
@@ -83,6 +101,9 @@ export const requestService = {
     acceptRequest,
     rejectRequest,
     respondToRequest,
+    deleteRequest,
+    editRequest,
+    completeRequest,
     getStats,
 };
 

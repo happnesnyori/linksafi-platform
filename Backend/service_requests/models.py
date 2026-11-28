@@ -5,14 +5,6 @@ from companies.models import Company
 
 
 class ServiceRequest(models.Model):
-    PROPERTY_UNIVERSITY = "university"
-    PROPERTY_APARTMENT = "apartment"
-    PROPERTY_HOSTEL = "hostel"
-    PROPERTY_CHOICES = (
-        (PROPERTY_UNIVERSITY, "University"),
-        (PROPERTY_APARTMENT, "Apartment"),
-        (PROPERTY_HOSTEL, "Hostel"),
-    )
 
     STATUS_PENDING = "pending"
     STATUS_ACCEPTED = "accepted"
@@ -50,11 +42,6 @@ class ServiceRequest(models.Model):
         related_name="received_requests",
     )
     service = models.CharField(max_length=32, choices=Company.SERVICE_CHOICES)
-    property_type = models.CharField(
-        max_length=20,
-        choices=PROPERTY_CHOICES,
-        blank=True,
-    )
     location = models.CharField(max_length=200, blank=True)
     requested_date = models.DateField(null=True, blank=True)
     description = models.TextField(blank=True)

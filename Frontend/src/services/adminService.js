@@ -117,7 +117,6 @@ export const adminService = {
         const params = new URLSearchParams();
         if (filters.status) params.append('status', filters.status);
         if (filters.service) params.append('service', filters.service);
-        if (filters.property_type) params.append('property_type', filters.property_type);
         if (filters.search) params.append('search', filters.search);
         params.append('page', page);
         params.append('page_size', pageSize);

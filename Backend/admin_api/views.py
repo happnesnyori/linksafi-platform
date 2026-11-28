@@ -172,14 +172,11 @@ class AdminServiceRequestListView(generics.ListCreateAPIView):
         ).all()
         status_filter = self.request.query_params.get("status")
         service = self.request.query_params.get("service")
-        property_type = self.request.query_params.get("property_type")
         search = self.request.query_params.get("search")
         if status_filter:
             qs = qs.filter(status=status_filter)
         if service:
             qs = qs.filter(service=service)
-        if property_type:
-            qs = qs.filter(property_type=property_type)
         if search:
             qs = qs.filter(
                 Q(organization__email__icontains=search)

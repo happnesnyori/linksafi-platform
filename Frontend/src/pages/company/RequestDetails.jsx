@@ -17,6 +17,8 @@ export default function RequestDetails() {
     const [responding, setResponding] = useState(false);
     const [response, setResponse] = useState('');
     const [responseMode, setResponseMode] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [completing, setCompleting] = useState(false);
 
     useEffect(() => {
         const fetchRequest = async () => {
@@ -55,6 +57,31 @@ export default function RequestDetails() {
             setError('Failed to reject request');
         } finally {
             setResponding(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!window.confirm('Are you sure you want to delete this request?')) return;
+        try {
+            setDeleting(true);
+            await requestService.deleteRequest(requestId);
+            navigate('/company/requests');
+        } catch (err) {
+            setError('Failed to delete request');
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    const handleComplete = async () => {
+        try {
+            setCompleting(true);
+            const updated = await requestService.completeRequest(requestId);
+            setRequest((current) => ({ ...current, ...updated }));
+        } catch (err) {
+            setError('Failed to complete request');
+        } finally {
+            setCompleting(false);
         }
     };
 
@@ -200,6 +227,20 @@ export default function RequestDetails() {
                                     </Button>
                                     <Button variant="danger" fullWidth onClick={handleReject} disabled={responding}>
                                         Reject Request
+                                    </Button>
+                                    <Button variant="danger" fullWidth onClick={handleDelete} disabled={deleting}>
+                                        {deleting ? 'Deleting...' : 'Delete Request'}
+                                    </Button>
+                                </div>
+                            )}
+
+                            {request.status === 'accepted' && (
+                                <div style={{ display: 'grid', gap: '12px', marginBottom: '40px' }}>
+                                    <Button variant="danger" fullWidth onClick={handleDelete} disabled={deleting}>
+                                        {deleting ? 'Deleting...' : 'Delete Request'}
+                                    </Button>
+                                    <Button variant="primary" fullWidth onClick={handleComplete} disabled={completing}>
+                                        {completing ? 'Completing...' : 'Mark as Completed'}
                                     </Button>
                                 </div>
                             )}

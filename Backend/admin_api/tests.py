@@ -66,7 +66,6 @@ class AdminApiTests(TestCase):
             organization=self.organization,
             company=self.pending_company,
             service=Company.SERVICE_CLEANING,
-            property_type=ServiceRequest.PROPERTY_UNIVERSITY,
             location="Dar es Salaam",
             description="Clean the lecture halls",
             status=ServiceRequest.STATUS_PENDING,

@@ -76,7 +76,6 @@ class AdminServiceRequestSerializer(serializers.ModelSerializer):
             "company_name",
             "company_owner_email",
             "service",
-            "property_type",
             "location",
             "requested_date",
             "description",

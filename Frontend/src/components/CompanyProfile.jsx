@@ -31,13 +31,6 @@ const tabs = [
     { id: 'reviews', label: 'Reviews' },
 ];
 
-const PROPERTY_TYPES = [
-    { value: 'university', label: 'University' },
-    { value: 'apartment', label: 'Apartment Property' },
-    { value: 'office', label: 'Office' },
-    { value: 'event', label: 'Event Venue' },
-];
-
 const StarRating = ({ rating }) => (
     <span className="cpp-star-rating" aria-label={`${rating} out of 5 stars`}>
         {Array.from({ length: 5 }, (_, index) => (
@@ -65,7 +58,7 @@ export default function CompanyProfile({ company }) {
     const pendingGalleryScrollId = useRef(null);
     const gallerySectionRefs = useRef({});
 
-    const [requestForm, setRequestForm] = useState({ service: '', property_type: '', description: '', preferred_contact: 'email' });
+    const [requestForm, setRequestForm] = useState({ service: '', description: '', preferred_contact: 'email' });
     const [requestSubmitting, setRequestSubmitting] = useState(false);
     const [requestError, setRequestError] = useState('');
 
@@ -171,7 +164,7 @@ export default function CompanyProfile({ company }) {
 
     const handleRequestServiceClick = () => {
         if (isAuthenticated && role === 'organization') {
-            setRequestForm({ service: '', property_type: '', description: '', preferred_contact: 'email' });
+            setRequestForm({ service: '', description: '', preferred_contact: 'email' });
             setRequestError('');
             setView('request');
         } else {
@@ -182,7 +175,7 @@ export default function CompanyProfile({ company }) {
     const handleRequestSubmit = async (event) => {
         event.preventDefault();
         setRequestError('');
-        if (!requestForm.service || !requestForm.property_type || !requestForm.description.trim()) {
+        if (!requestForm.service || !requestForm.description.trim()) {
             setRequestError('Please fill in all required fields.');
             return;
         }
@@ -194,7 +187,6 @@ export default function CompanyProfile({ company }) {
         try {
             await requestService.createRequest(company.id, {
                 service: requestForm.service,
-                property_type: requestForm.property_type,
                 description: requestForm.description.trim(),
                 preferred_contact: requestForm.preferred_contact,
             });
@@ -468,20 +460,6 @@ export default function CompanyProfile({ company }) {
                                             </option>
                                         );
                                     })}
-                                </select>
-                            </div>
-
-                            <div className="cpp-form-group">
-                                <label>Property Type *</label>
-                                <select
-                                    value={requestForm.property_type}
-                                    onChange={(e) => setRequestForm((cur) => ({ ...cur, property_type: e.target.value }))}
-                                    required
-                                >
-                                    <option value="">Select property type</option>
-                                    {PROPERTY_TYPES.map((type) => (
-                                        <option key={type.value} value={type.value}>{type.label}</option>
-                                    ))}
                                 </select>
                             </div>
 

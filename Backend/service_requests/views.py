@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db.models import Count
+import os
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,19 +16,33 @@ from .serializers import (
 )
 
 
+def send_sms(to_phone, message):
+    """Send an SMS via the configured provider. Falls back to logging if not configured."""
+    account_sid = os.getenv("TWILIO_ACCOUNT_SID")
+    auth_token = os.getenv("TWILIO_AUTH_TOKEN")
+    from_number = os.getenv("TWILIO_FROM_NUMBER")
+
+    if not (account_sid and auth_token and from_number):
+        print(f"[SMS NOT CONFIGURED] Would send to {to_phone}: {message}")
+        return
+
+    try:
+        from twilio.rest import Client
+        client = Client(account_sid, auth_token)
+        client.messages.create(
+            body=message,
+            from_=from_number,
+            to=to_phone,
+        )
+    except Exception as exc:
+        print(f"[SMS ERROR] Failed to send to {to_phone}: {exc}")
+
+
 def notify_request_update(req, headline, note=""):
     """
     Notifies the client who submitted a request about a status/response update,
-    honoring their preferred contact method. Email is sent automatically when
-    that's their preference; a phone preference is left for the company to
-    follow up on directly (their number is shown on the request in the dashboard).
+    honoring their preferred contact method: email or phone (SMS).
     """
-    if req.preferred_contact != ServiceRequest.CONTACT_EMAIL:
-        return
-    recipient = req.contact_email
-    if not recipient:
-        return
-
     body = (
         f"Hi {req.contact_name or 'there'},\n\n"
         f"{headline}\n\n"
@@ -38,13 +53,22 @@ def notify_request_update(req, headline, note=""):
         body += f"\nMessage from {req.company.name}:\n{note}\n"
     body += "\nYou can view the full request details by logging into SafiLink."
 
-    send_mail(
-        subject=f"Update on your SafiLink request with {req.company.name}",
-        message=body,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[recipient],
-        fail_silently=True,
-    )
+    subject = f"Update on your SafiLink request with {req.company.name}"
+
+    if req.preferred_contact == ServiceRequest.CONTACT_EMAIL:
+        recipient = req.contact_email
+        if recipient:
+            send_mail(
+                subject=subject,
+                message=body,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[recipient],
+                fail_silently=True,
+            )
+    elif req.preferred_contact == ServiceRequest.CONTACT_PHONE:
+        recipient = req.contact_phone
+        if recipient:
+            send_sms(recipient, body)
 
 
 class RequestListCreateView(generics.ListCreateAPIView):
@@ -287,6 +311,149 @@ class RespondToRequestView(APIView):
             req,
             f"{req.company.name} sent you a response about your service request.",
             note=note,
+        )
+
+        return Response(
+            ServiceRequestSerializer(req).data
+        )
+
+
+class DeleteRequestView(APIView):
+    """
+    Allows the organization that created the request, or the company owner
+    who received it, to delete the request.
+    """
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def delete(self, request, pk):
+        try:
+            req = ServiceRequest.objects.select_related(
+                "organization", "company__owner"
+            ).get(pk=pk)
+
+        except ServiceRequest.DoesNotExist:
+            return Response(
+                {"detail": "Not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        is_creator = req.organization_id == request.user.id
+        is_company_owner = req.company.owner_id == request.user.id
+
+        if not is_creator and not is_company_owner:
+            return Response(
+                {
+                    "detail": (
+                        "Only the requester or the company owner can delete this request."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        req.delete()
+        return Response(
+            {"detail": "Request deleted successfully."},
+            status=status.HTTP_204_NO_CONTENT,
+        )
+
+
+class EditRequestView(APIView):
+    """
+    Allows the organization that created the request to edit it while it is pending.
+    """
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def patch(self, request, pk):
+        try:
+            req = ServiceRequest.objects.select_related(
+                "organization", "company__owner"
+            ).get(pk=pk)
+
+        except ServiceRequest.DoesNotExist:
+            return Response(
+                {"detail": "Not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if req.organization_id != request.user.id:
+            return Response(
+                {
+                    "detail": (
+                        "Only the requester can edit this request."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if req.status != ServiceRequest.STATUS_PENDING:
+            return Response(
+                {
+                    "detail": (
+                        f"Cannot edit a request that is already {req.status}."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = ServiceRequestSerializer(
+            req, data=request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(ServiceRequestSerializer(req).data)
+
+
+class CompleteRequestView(APIView):
+    """
+    Allows the company owner to mark a request as completed.
+    """
+
+    permission_classes = (
+        permissions.IsAuthenticated,
+        IsCompany,
+    )
+
+    def post(self, request, pk):
+        try:
+            req = ServiceRequest.objects.select_related(
+                "company__owner"
+            ).get(pk=pk)
+
+        except ServiceRequest.DoesNotExist:
+            return Response(
+                {"detail": "Not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if req.company.owner_id != request.user.id:
+            return Response(
+                {
+                    "detail": (
+                        "Only the company owner can mark this request as completed."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if req.status == ServiceRequest.STATUS_COMPLETED:
+            return Response(
+                {
+                    "detail": (
+                        "Request is already completed."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        req.status = ServiceRequest.STATUS_COMPLETED
+        req.save()
+
+        notify_request_update(
+            req,
+            f"Your service request with {req.company.name} has been marked as completed.",
         )
 
         return Response(

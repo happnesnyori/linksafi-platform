@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import PublicLayout from '../../layouts/PublicLayout';
 import Button from '../../components/Button';
@@ -19,7 +19,6 @@ export default function PublicRequestService() {
 
     const [formData, setFormData] = useState({
         service: '',
-        property_type: '',
         description: '',
         requested_date: '',
         location: '',
@@ -28,6 +27,101 @@ export default function PublicRequestService() {
         guest_phone: '',
         preferred_contact: 'email',
     });
+
+    const locationRef = useRef(null);
+    const locationMapRef = useRef(null);
+    const mapRef = useRef(null);
+    const markerRef = useRef(null);
+    const [googleLoaded, setGoogleLoaded] = useState(false);
+
+    useEffect(() => {
+        const scriptId = 'google-maps-script';
+        const existing = document.getElementById(scriptId);
+        if (existing) {
+            setGoogleLoaded(true);
+            return;
+        }
+
+        const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+        if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') return;
+
+        const script = document.createElement('script');
+        script.id = scriptId;
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places`;
+        script.async = true;
+        script.defer = true;
+        script.onload = () => setGoogleLoaded(true);
+        document.head.appendChild(script);
+
+        return () => {
+            const el = document.getElementById(scriptId);
+            if (el) el.remove();
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!googleLoaded || !locationRef.current || !locationMapRef.current || !window.google?.maps) return;
+
+        const { maps } = window.google;
+
+        const autocomplete = new maps.places.Autocomplete(locationRef.current, {
+            fields: ['formatted_address', 'geometry'],
+        });
+        autocomplete.addListener('place_changed', () => {
+            const place = autocomplete.getPlace();
+            if (place.formatted_address) {
+                setFormData((current) => ({ ...current, location: place.formatted_address }));
+            }
+            if (place.geometry?.location && mapRef.current) {
+                mapRef.current.setCenter(place.geometry.location);
+                mapRef.current.setZoom(15);
+                if (markerRef.current) {
+                    markerRef.current.setPosition(place.geometry.location);
+                    markerRef.current.setMap(mapRef.current);
+                }
+            }
+        });
+
+        const defaultCenter = { lat: -6.7924, lng: 39.2083 };
+
+        const mapInstance = new maps.Map(locationMapRef.current, {
+            center: defaultCenter,
+            zoom: 13,
+            mapTypeControl: false,
+            fullscreenControl: true,
+        });
+        mapRef.current = mapInstance;
+
+        const geocoder = new maps.Geocoder();
+        const mapMarker = new maps.Marker({
+            map: mapInstance,
+            draggable: true,
+            position: defaultCenter,
+        });
+        markerRef.current = mapMarker;
+
+        maps.event.addListener(mapInstance, 'click', (event) => {
+            const latLng = event.latLng;
+            geocoder.geocode({ location: latLng }, (results, status) => {
+                if (status === 'OK' && results[0]) {
+                    setFormData((current) => ({ ...current, location: results[0].formatted_address }));
+                }
+                markerRef.current.setPosition(latLng);
+                markerRef.current.setMap(mapInstance);
+                mapInstance.setCenter(latLng);
+            });
+        });
+
+        maps.event.addListener(mapMarker, 'dragend', () => {
+            const latLng = mapMarker.getPosition();
+            geocoder.geocode({ location: latLng }, (results, status) => {
+                if (status === 'OK' && results[0]) {
+                    setFormData((current) => ({ ...current, location: results[0].formatted_address }));
+                }
+                mapInstance.setCenter(latLng);
+            });
+        });
+    }, [googleLoaded]);
 
     useEffect(() => {
         let active = true;
@@ -70,7 +164,6 @@ export default function PublicRequestService() {
             setSubmitted(true);
             setFormData({
                 service: '',
-                property_type: '',
                 description: '',
                 requested_date: '',
                 location: '',
@@ -153,15 +246,6 @@ export default function PublicRequestService() {
                                             </select>
                                         </div>
                                         <div className="form-group">
-                                            <label className="form-label required">Property Type</label>
-                                            <select className="form-select" name="property_type" value={formData.property_type} onChange={handleChange} required>
-                                                <option value="">Select property type</option>
-                                                <option value="university">University</option>
-                                                <option value="apartment">Apartment</option>
-                                                <option value="hostel">Hostel</option>
-                                            </select>
-                                        </div>
-                                        <div className="form-group">
                                             <label className="form-label required">Description</label>
                                             <textarea className="form-textarea" name="description" value={formData.description} onChange={handleChange} required />
                                         </div>
@@ -171,7 +255,21 @@ export default function PublicRequestService() {
                                         </div>
                                         <div className="form-group">
                                             <label className="form-label">Location</label>
-                                            <input className="form-input" type="text" name="location" value={formData.location} onChange={handleChange} />
+                                            <input
+                                                className="form-input"
+                                                type="text"
+                                                ref={locationRef}
+                                                name="location"
+                                                value={formData.location}
+                                                onChange={handleChange}
+                                                placeholder="Start typing an address..."
+                                            />
+                                            {googleLoaded && (
+                                                <div ref={locationMapRef} className="location-map" />
+                                            )}
+                                            {googleLoaded && import.meta.env.VITE_GOOGLE_MAPS_API_KEY === 'YOUR_GOOGLE_MAPS_API_KEY' && (
+                                                <p className="location-hint">Add a Google Maps API key to .env to pick a location on the map.</p>
+                                            )}
                                         </div>
                                         <div className="guest-section">
                                             <h4>Your Contact Details</h4>
