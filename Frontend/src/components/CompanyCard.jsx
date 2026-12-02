@@ -53,9 +53,7 @@ export default function CompanyCard({ company, onQuoteRequest, onFullProfile }) 
                         <span className="rating-score">{rating}</span>
                         <span className="rating-count">({reviewCount})</span>
                     </>
-                ) : (
-                    <span className="no-reviews">No reviews yet</span>
-                )}
+                ) : null}
             </div>
 
             {tag && (

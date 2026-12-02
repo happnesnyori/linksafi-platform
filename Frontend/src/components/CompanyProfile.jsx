@@ -19,7 +19,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './Toast';
 import Lightbox from './Lightbox';
-import { getCompanyReviews } from '../services/companyService';
 import { requestService } from '../services/requestService';
 import { formatService, getMediaUrl } from '../utils/helpers';
 import '../styles/companyProfile.css';
@@ -28,21 +27,7 @@ const tabs = [
     { id: 'overview', label: 'Overview' },
     { id: 'services', label: 'Services' },
     { id: 'gallery', label: 'Gallery' },
-    { id: 'reviews', label: 'Reviews' },
 ];
-
-const StarRating = ({ rating }) => (
-    <span className="cpp-star-rating" aria-label={`${rating} out of 5 stars`}>
-        {Array.from({ length: 5 }, (_, index) => (
-            <Star
-                key={index}
-                size={15}
-                fill={index < Math.round(Number(rating)) ? 'currentColor' : 'none'}
-                color="currentColor"
-            />
-        ))}
-    </span>
-);
 
 export default function CompanyProfile({ company }) {
     const navigate = useNavigate();
@@ -61,25 +46,6 @@ export default function CompanyProfile({ company }) {
     const [requestForm, setRequestForm] = useState({ service: '', description: '', preferred_contact: 'email' });
     const [requestSubmitting, setRequestSubmitting] = useState(false);
     const [requestError, setRequestError] = useState('');
-
-    useEffect(() => {
-        if (!company?.id) return;
-        let active = true;
-        setReviewsLoading(true);
-        getCompanyReviews(company.id)
-            .then((data) => {
-                if (active) setReviews(Array.isArray(data) ? data : []);
-            })
-            .catch(() => {
-                if (active) setReviews([]);
-            })
-            .finally(() => {
-                if (active) setReviewsLoading(false);
-            });
-        return () => {
-            active = false;
-        };
-    }, [company?.id]);
 
     useEffect(() => {
         if (activeTab !== 'gallery' || pendingGalleryScrollId.current == null) return;
@@ -224,9 +190,7 @@ export default function CompanyProfile({ company }) {
                             {company.location && <span className="cpp-meta-item"><MapPin size={14} /> {company.location}</span>}
                             {rating !== null && rating !== undefined && reviewCount > 0 ? (
                                 <span className="cpp-meta-item cpp-rating"><Star size={14} fill="currentColor" /> {rating} <small>({reviewCount} reviews)</small></span>
-                            ) : (
-                                <span className="cpp-meta-item cpp-muted">No reviews yet</span>
-                            )}
+                            ) : null}
                         </div>
                     </div>
                 </section>
@@ -265,19 +229,11 @@ export default function CompanyProfile({ company }) {
                                     <h2>About Us</h2>
                                     <p>{company.description || 'No description provided.'}</p>
                                 </div>
-                                <div className="cpp-section-grid">
-                                    <div className="cpp-section">
-                                        <h2>Specialties</h2>
-                                        {specialties.length ? (
-                                            <ul className="cpp-list">{specialties.map((specialty) => <li key={specialty}>{specialty}</li>)}</ul>
-                                        ) : <p className="cpp-muted-text">No specialties added.</p>}
-                                    </div>
-                                    <div className="cpp-section">
-                                        <h2>Service Areas</h2>
-                                        {serviceAreas.length ? (
-                                            <ul className="cpp-list">{serviceAreas.map((area) => <li key={area}>{area}</li>)}</ul>
-                                        ) : <p className="cpp-muted-text">No service areas added.</p>}
-                                    </div>
+                                <div className="cpp-section">
+                                    <h2>Service Areas</h2>
+                                    {serviceAreas.length ? (
+                                        <ul className="cpp-list">{serviceAreas.map((area) => <li key={area}>{area}</li>)}</ul>
+                                    ) : <p className="cpp-muted-text">No service areas added.</p>}
                                 </div>
                                 <div className="cpp-section cpp-contact-card">
                                     <h2>Contact Information</h2>
@@ -385,36 +341,6 @@ export default function CompanyProfile({ company }) {
                                         ))
                                     ) : (
                                         <div className="cpp-empty"><Images size={30} /><p>No photos added.</p></div>
-                                    )}
-                                </div>
-                            </section>
-                        )}
-
-                        {activeTab === 'reviews' && (
-                            <section className="cpp-tab-panel">
-                                <div className="cpp-section">
-                                    <h2>Client Reviews</h2>
-                                    {reviewsLoading ? <p className="cpp-muted-text">Loading reviews...</p> : reviews.length ? (
-                                        <div className="cpp-reviews-grid">
-                                            {reviews.map((review) => (
-                                                <article className="cpp-review-card" key={review.id}>
-                                                    <div className="cpp-review-heading">
-                                                        <StarRating rating={review.rating} />
-                                                        <span>{formatDate(review.created_at || review.date)}</span>
-                                                    </div>
-                                                    <p className="cpp-review-comment">"{review.comment || review.text}"</p>
-                                                    <div className="cpp-review-author">
-                                                        <strong>{review.customer_name || review.customer?.name || 'Client'}</strong>
-                                                        {(review.service_name || review.service) && <span>{review.service_name || formatService(review.service)}</span>}
-                                                    </div>
-                                                </article>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <div className="cpp-empty">
-                                            <Star size={30} />
-                                            <p>No reviews yet. Reviews appear here once organizations complete a service with this company.</p>
-                                        </div>
                                     )}
                                 </div>
                             </section>

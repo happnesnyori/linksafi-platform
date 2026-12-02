@@ -62,9 +62,7 @@ export default function MarketplaceCompanyCard({ company, isFavorite, onToggleFa
                         <span className="mp-card-rating">
                             <Star size={13} fill="currentColor" /> {rating} <small>({reviewsCount})</small>
                         </span>
-                    ) : (
-                        <span className="mp-card-rating muted">No reviews yet</span>
-                    )}
+                    ) : null}
                 </div>
 
                 {city && <div className="mp-card-location"><MapPin size={13} /> {city}</div>}
